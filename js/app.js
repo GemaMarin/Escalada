@@ -1233,7 +1233,8 @@ function viewGym() {
   const head = `<div class="gym-hero">
       <h1 class="page-title">Sala</h1>
       <p class="gym-addr">${icon('pin')} ${esc(S.GYM.name)} · <a href="${S.GYM.links.maps}" target="_blank" rel="noopener">Cómo llegar</a> · <a href="${S.GYM.links.hours}" target="_blank" rel="noopener">Horarios</a></p>
-    </div>`;
+    </div>
+    ${g?.offline && (g.boulders.length || g.routes.length) ? `<div class="card offline-card">${icon('info')}<div><b>No se ha podido conectar con la sala</b><small>Se muestran los bloques ${g.fetchedAt ? `de ${ago(g.fetchedAt) === 'hoy' ? 'hoy' : ago(g.fetchedAt)}` : 'guardados'}. Puede que falten los últimos que han montado.</small></div><button class="btn sm" data-action="gym-refresh">${state.gymLoading ? '…' : 'Reintentar'}</button></div>` : ''}`;
   if (!g && state.gymLoading) return `${head}<div class="skeleton-list">${'<div class="skel"></div>'.repeat(6)}</div>`;
   if (!g || (!g.boulders.length && !g.routes.length)) {
     return `${head}${emptyState('No se pudo cargar la sala', set().liveGym === false ? 'Has desactivado los datos de la sala en Ajustes.' : 'Comprueba tu conexión e inténtalo de nuevo.', `<button class="btn primary" data-action="gym-refresh">${icon('refresh')} Reintentar</button>`)}`;
@@ -2008,7 +2009,20 @@ const actions = {
   },
   'gym-map'() { state.ui.gymMap = !state.ui.gymMap; rerender(); },
   'gym-clear'() { Object.assign(state.ui, { gymSector: 'all', gymCircuit: 'all', gymFilter: 'all' }); rerender(); },
-  'gym-refresh'() { loadGym(true); toast('Actualizando la sala…'); },
+  async 'gym-refresh'() {
+    if (state.gymLoading) return;
+    const before = new Set(gymItems().map((x) => x.vlId));
+    toast('Actualizando la sala…');
+    await loadGym(true);
+    const g = state.gym;
+    if (!g || g.offline) {
+      const why = { timeout: 'la conexión es muy lenta', server: 'Vertical-Life no responde ahora mismo', empty: 'Vertical-Life no ha devuelto bloques', network: 'no hay conexión' }[g?.error] || 'no hay conexión';
+      toast(`No se pudo actualizar: ${why}. Se muestran los datos ${g?.fetchedAt ? ago(g.fetchedAt) === 'hoy' ? 'de hoy' : `de ${ago(g.fetchedAt)}` : 'guardados'}.`);
+      return;
+    }
+    const fresh = gymItems().filter((x) => !before.has(x.vlId)).length;
+    toast(`Sala actualizada ✓ · ${g.boulders.length} bloques y ${g.routes.length} vías${before.size && fresh ? ` · ${fresh} nuevos` : ''}`);
+  },
   async 'scale-add'() {
     const sc = [...M.boulderScale(set())];
     sc.push({ name: `Nivel ${sc.length + 1}`, color: '#64748b', approx: '' });

@@ -109,7 +109,7 @@ export async function getGym({ force = false } = {}) {
   if (!force && fresh) return memo;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = setTimeout(() => ctrl.abort(), 20000); // margen para mala cobertura en la sala
     const res = await fetch(IFRAME, { cache: 'no-store', signal: ctrl.signal });
     clearTimeout(timer);
     if (!res.ok) throw new Error(res.status);
@@ -118,10 +118,13 @@ export async function getGym({ force = false } = {}) {
     memo = data;
     await db.put('settings', { key: 'gym-cache', value: data });
     return data;
-  } catch {
-    if (memo) return { ...memo, offline: true };
-    if (ex.boulders?.length) return { boulders: ex.boulders, routes: ex.routes, fetchedAt: ex.fetchedAt, offline: true };
-    return { boulders: [], routes: [], fetchedAt: 0, offline: true };
+  } catch (e) {
+    const error = e?.name === 'AbortError' ? 'timeout' : /^\d+$/.test(String(e?.message)) ? 'server' : e?.message === 'vacío' ? 'empty' : 'network';
+    // Sin conexión: usar lo más reciente entre lo guardado en el móvil y la copia diaria publicada.
+    const fromEx = ex.boulders?.length ? { boulders: ex.boulders, routes: ex.routes, fetchedAt: ex.fetchedAt } : null;
+    const best = [memo, fromEx].filter(Boolean).sort((a, b) => (b.fetchedAt || 0) - (a.fetchedAt || 0))[0];
+    if (best) return { ...best, offline: true, error };
+    return { boulders: [], routes: [], fetchedAt: 0, offline: true, error };
   }
 }
 
