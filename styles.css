@@ -1029,3 +1029,8 @@ button.cd:active { transform: scale(.9); }
 .plan-btns .both-btn { grid-column: 1 / -1; min-height: 42px; }
 .picker-map { display: grid; gap: 6px; margin: 10px 0 4px; }
 .picker-map small { text-align: center; font-size: 12.5px; }
+
+.offline-card { display: flex; align-items: center; gap: 12px; background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, var(--border)); }
+.offline-card > .ic { color: var(--warn); width: 24px; height: 24px; }
+.offline-card > div { flex: 1; display: grid; }
+.offline-card small { color: var(--muted); font-size: 13px; }
